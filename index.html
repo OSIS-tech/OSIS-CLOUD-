@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OSIS Center Cloud</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- QR Code Generator & Scanner -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+
+  <!-- Firebase SDK (Versi Modular) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, onSnapshot, doc, getDoc, updateDoc, deleteDoc, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+    // ==========================================
+    // --- KONFIGURASI FIREBASE (WAJIB DIISI) ---
+    // ==========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDciDCBU-3KjqDF8iLmGPxlEj9ExvkPOjU",
+      authDomain: "medkraf-ajf.firebaseapp.com",
+      projectId: "medkraf-ajf",
+      storageBucket: "medkraf-ajf.firebasestorage.app",
+      messagingSenderId: "900976157091",
+      appId: "1:900976157091:web:643aec8b6cbe7513fb3a16"
+    };
+    // ==========================================
+
+    // Inisialisasi Firebase
+    let db;
+    try {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      console.log("Firebase Connected");
+    } catch (e) {
+      console.error("Error Firebase: Pastikan config diisi dengan benar!", e);
+      alert("Gagal koneksi ke Database! Periksa Console atau setting Firebase Config.");
+    }
+
+    // Export db agar bisa dipakai di script utama
+    window.firebaseDB = db;
+    window.firebaseCollection = collection;
+    window.firebaseAddDoc = addDoc;
+    window.firebaseOnSnapshot = onSnapshot;
+    window.firebaseDoc = doc;
+    window.firebaseGetDoc = getDoc;
+    window.firebaseUpdateDoc = updateDoc;
+    window.firebaseDeleteDoc = deleteDoc;
+    window.firebaseQuery = query;
+    window.firebaseWhere = where;
+    window.firebaseOrderBy = orderBy;
+    window.firebaseLimit = limit;
+  </script>
+
+  <style>
+    :root {
+      --primary: #10b981;
+      --primary-dark: #059669;
+      --dark-bg: #020617;
+      --card-bg: rgba(30, 41, 59, 0.7);
+      --glass-border: rgba(255, 255, 255, 0.08);
+    }
+
+    * { font-family: 'Outfit', sans-serif; box-sizing: border-box; }
+
+    body {
+      background-color: var(--dark-bg);
+      color: white;
+      overflow-x: hidden;
+      background-image: radial-gradient(circle at 10% 20%, rgba(16, 185, 129, 0.15) 0%, transparent 20%);
+    }
+
+    /* Glassmorphism */
+    .glass {
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+    }
+
+    .glass-card {
+      background: linear-gradient(145deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0.01) 100%);
+      border: 1px solid var(--glass-border);
+      transition: all 0.3s ease;
+    }
+
+    .glass-card:hover {
+      transform: translateY(-5px);
+      border-color: rgba(16, 185, 129, 0.3);
+      box-shadow: 0 10px 40px -10px rgba(16, 185, 129, 0.2);
+    }
+
+    .text-gradient {
+      background: linear-gradient(to right, #34d399, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      transition: all 0.3s ease;
+    }
+    .btn-primary:hover {
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+      transform: scale(1.02);
+    }
+
+    .input-field {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255,255,255,0.1);
+      color: white;
+      transition: all 0.3s;
+    }
+    .input-field:focus {
+      border-color: var(--primary);
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+
+    /* Toast */
+    #toast {
+      transition: transform 0.3s ease;
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-5 right-5 z-50 transform translate-x-full">
+    <div class="glass px-6 py-4 rounded-xl border-l-4 border-emerald-500 flex items-center gap-3 shadow-2xl">
+      <i class="fas fa-cloud-upload-alt text-emerald-400 text-xl animate-bounce"></i>
+      <div>
+        <h4 class="font-bold text-sm">Sistem Cloud</h4>
+        <p id="toastMsg" class="text-xs text-gray-300">Sinkronisasi data...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUTH PAGE -->
+  <div id="authPage" class="flex-grow flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-8 w-full max-w-md relative overflow-hidden">
+      <div class="absolute -top-10 -right-10 w-32 h-32 bg-emerald-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20"></div>
+      
+      <div class="text-center mb-8 relative z-10">
+        <div class="w-16 h-16 bg-gradient-to-br from-emerald-400 to-blue-500 rounded-2xl mx-auto flex items-center justify-center mb-4 shadow-lg shadow-emerald-500/20">
+          <i class="fas fa-cloud text-3xl text-white"></i>
+        </div>
+        <h1 class="text-3xl font-bold">OSIS Center <span class="text-emerald-400">Cloud</span></h1>
+        <p class="text-gray-400 mt-2 text-sm">Terhubung Real-Time Antar Device</p>
+      </div>
+
+      <div class="space-y-4 relative z-10">
+        <div id="loginForm">
+          <div class="mb-4">
+            <label class="text-xs uppercase text-gray-400 font-bold mb-2">Email</label>
+            <input id="loginEmail" type="email" placeholder="email@contoh.com" class="w-full p-3 rounded-xl input-field">
+          </div>
+          <div class="mb-6">
+            <label class="text-xs uppercase text-gray-400 font-bold mb-2">Password</label>
+            <input id="loginPassword" type="password" placeholder="••••••••" class="w-full p-3 rounded-xl input-field">
+          </div>
+          <button onclick="handleLogin()" class="btn-primary w-full py-3 rounded-xl font-bold text-white shadow-lg">
+            Masuk Sistem
+          </button>
+        </div>
+
+        <div class="border-t border-gray-700 my-6"></div>
+        
+        <button onclick="toggleAuthMode()" id="switchAuthBtn" class="w-full text-sm text-gray-400 hover:text-white transition">
+          Belum punya akun? <span class="text-emerald-400 font-semibold">Daftar Anggota Baru</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp" class="hidden flex flex-col min-h-screen">
+    <nav class="glass sticky top-0 z-40 border-b border-white/5">
+      <div class="max-w-7xl mx-auto px-4 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 bg-emerald-500 rounded-lg flex items-center justify-center relative">
+             <div class="absolute inset-0 rounded-lg bg-emerald-500 animate-ping opacity-20"></div>
+            <i class="fas fa-users text-white"></i>
+          </div>
+          <div>
+            <h1 class="text-xl font-bold">Dashboard Admin</h1>
+            <p class="text-xs text-emerald-400 flex items-center gap-1"><i class="fas fa-circle text-[8px]"></i> Online Realtime</p>
+          </div>
+        </div>
+        <button onclick="handleLogout()" class="w-10 h-10 rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition">
+          <i class="fas fa-power-off"></i>
+        </button>
+      </div>
+    </nav>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 py-8 w-full space-y-10">
+
+      <!-- Stats -->
+      <section class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="glass-card p-6 rounded-2xl">
+          <h3 class="text-gray-400 text-sm">Total Member</h3>
+          <p class="text-3xl font-bold mt-2" id="statMembers">0</p>
+        </div>
+        <div class="glass-card p-6 rounded-2xl">
+          <h3 class="text-gray-400 text-sm">Absensi Hari Ini</h3>
+          <p class="text-3xl font-bold text-blue-400 mt-2" id="statAttendance">0</p>
+        </div>
+        <div class="glass-card p-6 rounded-2xl">
+          <h3 class="text-gray-400 text-sm">Total Kehadiran</h3>
+          <p class="text-3xl font-bold text-purple-400 mt-2" id="statTotalAbsen">0</p>
+        </div>
+        <div class="glass-card p-6 rounded-2xl bg-gradient-to-br from-emerald-600/20 to-emerald-900/20 border-emerald-500/30">
+          <h3 class="text-gray-400 text-sm">Status Server</h3>
+          <p class="text-lg font-bold text-emerald-400 mt-2">Connected <i class="fas fa-check-circle"></i></p>
+        </div>
+      </section>
+
+      <div class="grid lg:grid-cols-3 gap-8">
+        
+        <!-- Input Absensi (Untuk Member/Login User) -->
+        <div class="lg:col-span-1 glass-card p-6 rounded-2xl h-fit">
+          <h3 class="text-xl font-bold mb-6">Input Absensi</h3>
+          <div class="space-y-4">
+            <div>
+              <label class="text-xs text-gray-400">Jenis Kegiatan</label>
+              <select id="absenType" class="w-full mt-1 p-3 rounded-xl input-field">
+                <option>Rapat Rutin</option>
+                <option>Piket Harian</option>
+                <option>Event Sekolah</option>
+                <option>Gotong Royong</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs text-gray-400">Metode</label>
+              <select id="absenMethod" class="w-full mt-1 p-3 rounded-xl input-field">
+                <option value="manual">Input Nama Manual</option>
+                <option value="scan">Scan QR Code</option>
+              </select>
+            </div>
+
+            <!-- Manual Input -->
+            <div id="manualInput">
+              <input id="absenName" type="text" placeholder="Nama Lengkap" class="w-full p-3 rounded-xl input-field mb-2">
+              <input id="absenClass" type="text" placeholder="Kelas" class="w-full p-3 rounded-xl input-field">
+            </div>
+
+            <!-- Scanner Area -->
+            <div id="scannerArea" class="hidden">
+               <div id="reader" class="w-full bg-black rounded-xl overflow-hidden border border-gray-700"></div>
+            </div>
+
+            <button onclick="submitAttendance()" class="btn-primary w-full py-3 rounded-xl font-bold shadow-lg mt-2">
+              <i class="fas fa-paper-plane mr-2"></i> Kirim Absensi
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Feed Absensi (Admin View) -->
+        <div class="lg:col-span-2 glass-card p-6 rounded-2xl flex flex-col min-h-[500px]">
+          <h3 class="text-xl font-bold mb-4 flex justify-between">
+            Live Report Absensi 
+            <span class="text-xs bg-red-500 text-white px-2 py-1 rounded animate-pulse">LIVE</span>
+          </h3>
+          <div class="flex-grow overflow-y-auto pr-2 space-y-3" id="attendanceFeed">
+            <!-- Data akan diisi otomatis oleh Realtime Listener -->
+            <p class="text-center text-gray-500 mt-10">Menunggu data masuk...</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daftar Member -->
+      <section class="glass-card p-8 rounded-2xl overflow-x-auto">
+        <h2 class="text-2xl font-bold mb-6">Database Anggota Terdaftar</h2>
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="text-gray-400 text-sm border-b border-gray-700">
+              <th class="p-4">Nama</th>
+              <th class="p-4">Email</th>
+              <th class="p-4">Divisi</th>
+              <th class="p-4">Status</th>
+              <th class="p-4 admin-only">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="membersTable">
+            <!-- Data Member -->
+          </tbody>
+        </table>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- QR Modal -->
+  <div id="qrModal" class="fixed inset-0 bg-black/80 z-50 hidden flex items-center justify-center">
+    <div class="bg-white text-black p-6 rounded-2xl text-center w-80">
+      <h3 class="text-xl font-bold mb-2">QR Member</h3>
+      <div id="qrCodeDisplay" class="flex justify-center my-4"></div>
+      <p id="qrName" class="font-bold"></p>
+      <button onclick="document.getElementById('qrModal').classList.add('hidden')" class="mt-4 bg-gray-800 text-white px-4 py-2 rounded text-sm">Tutup</button>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIG ---
+    const ADMIN_EMAIL = "admin@osis.sch.id";
+    const ADMIN_PASS = "administrator";
+    
+    let currentUser = null;
+    let html5QrcodeScanner = null;
+
+    // --- AUTH SYSTEM ---
+
+    async function handleLogin() {
+      const email = document.getElementById('loginEmail').value;
+      const pass = document.getElementById('loginPassword').value;
+
+      if(!window.firebaseDB) {
+        alert("Database belum terkonfigurasi! Cek bagian API Key.");
+        return;
+      }
+
+      // 1. Cek Admin Hardcoded
+      if(email === ADMIN_EMAIL && pass === ADMIN_PASS) {
+        currentUser = { name: "Administrator", email: email, isAdmin: true };
+        loginSuccess();
+        return;
+      }
+
+      // 2. Cek Member di Firebase
+      try {
+        const membersRef = window.firebaseDoc(window.firebaseDB, "members", email);
+        const docSnap = await window.firebaseGetDoc(membersRef);
+
+        if (docSnap.exists()) {
+          const memberData = docSnap.data();
+          if(memberData.password === pass) {
+            currentUser = { ...memberData, isAdmin: false };
+            loginSuccess();
+          } else {
+            showToast("Password salah!", "error");
+          }
+        } else {
+          showToast("Email tidak ditemukan", "error");
+        }
+      } catch (e) {
+        console.error(e);
+        showToast("Gagal login cek koneksi", "error");
+      }
+    }
+
+    async function handleRegister() {
+      const nama = document.getElementById('regName').value;
+      const kelas = document.getElementById('regClass').value;
+      const divisi = document.getElementById('regRole').value;
+      const email = document.getElementById('regEmail').value;
+      const pass = document.getElementById('regPass').value;
+
+      if(!nama || !email || !pass) {
+        alert("Data wajib diisi");
+        return;
+      }
+
+      try {
+        // Cek duplikat
+        const docRef = window.firebaseDoc(window.firebaseDB, "members", email);
+        const docSnap = await window.firebaseGetDoc(docRef);
+
+        if(docSnap.exists()) {
+          alert("Email sudah terdaftar!");
+          return;
+        }
+
+        // Simpan ke Firebase (Collection "members", Document ID = Email)
+        await window.firebaseUpdateDoc(docRef, {
+          nama, kelas, divisi, email, password: pass,
+          status: "active",
+          createdAt: new Date().toISOString()
+        });
+
+        alert("Registrasi Berhasil! Silahkan Login.");
+        toggleAuthMode();
+
+      } catch(e) {
+        console.error(e);
+        alert("Gagal mendaftar: " + e.message);
+      }
+    }
+
+    function loginSuccess() {
+      document.getElementById('authPage').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      document.querySelector('#mainApp nav h1').innerText = currentUser.isAdmin ? 'Dashboard Admin' : `Halo, ${currentUser.nama}`;
+      
+      // Admin Only Logic
+      if(!currentUser.isAdmin) {
+        document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+      }
+
+      // Mulai dengarkan data Realtime
+      startRealtimeListeners();
+    }
+
+    function handleLogout() {
+      location.reload();
+    }
+
+    // --- REALTIME FIREBASE LISTENERS ---
+    // Ini adalah bagian paling penting untuk "Sinkronisasi Antar Device"
+
+    function startRealtimeListeners() {
+      const db = window.firebaseDB;
+
+      // 1. Listener Absensi (Live Update)
+      const absenQuery = window.firebaseQuery(
+        window.firebaseCollection(db, "attendance"),
+        window.firebaseOrderBy("timestamp", "desc"),
+        window.firebaseLimit(50)
+      );
+
+      window.firebaseOnSnapshot(absenQuery, (snapshot) => {
+        const feedContainer = document.getElementById('attendanceFeed');
+        const statsToday = document.getElementById('statAttendance');
+        const statsTotal = document.getElementById('statTotalAbsen');
+        
+        feedContainer.innerHTML = "";
+        let countToday = 0;
+        const todayStr = new Date().toDateString();
+
+        snapshot.forEach((doc) => {
+          const data = doc.data();
+          const time = new Date(data.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+          
+          if(new Date(data.timestamp).toDateString() === todayStr) countToday++;
+
+          const html = `
+            <div class="flex items-center justify-between p-3 rounded-xl bg-white/5 border-l-4 ${data.method === 'scan' ? 'border-emerald-500' : 'border-blue-500'}">
+              <div>
+                <p class="font-bold text-sm">${data.nama}</p>
+                <p class="text-xs text-gray-400">${data.kelas} • ${data.type}</p>
+              </div>
+              <div class="text-right">
+                <p class="text-xs font-mono text-emerald-400">${time}</p>
+                <p class="text-[10px] text-gray-500 uppercase">${data.method}</p>
+              </div>
+            </div>`;
+          feedContainer.innerHTML += html;
+        });
+
+        if(snapshot.empty) feedContainer.innerHTML = '<p class="text-center text-gray-500 mt-10">Belum ada data absensi</p>';
+
+        // Update Stats
+        statsToday.innerText = countToday;
+        statsTotal.innerText = snapshot.size;
+      });
+
+      // 2. Listener Member (Untuk update tabel member)
+      window.firebaseOnSnapshot(window.firebaseCollection(db, "members"), (snapshot) => {
+        const table = document.getElementById('membersTable');
+        const statMembers = document.getElementById('statMembers');
+        
+        table.innerHTML = "";
+        statMembers.innerText = snapshot.size;
+
+        snapshot.forEach((doc) => {
+          const m = doc.data();
+          table.innerHTML += `
+            <tr class="border-b border-gray-800 hover:bg-white/5">
+              <td class="p-4 font-medium">${m.nama}</td>
+              <td class="p-4 text-gray-400">${m.email}</td>
+              <td class="p-4"><span class="px-2 py-1 bg-gray-700 rounded text-xs">${m.divisi}</span></td>
+              <td class="p-4 text-emerald-400 text-xs uppercase font-bold">${m.status}</td>
+              <td class="p-4 admin-only">
+                <button onclick="deleteMember('${m.email}')" class="text-red-400 hover:text-white"><i class="fas fa-trash"></i></button>
+              </td>
+            </tr>`;
+        });
+
+        if(!currentUser.isAdmin) {
+           document.querySelectorAll('.admin-only').forEach(el => el.classList.add('hidden'));
+        }
+      });
+    }
+
+    // --- ACTION FUNCTIONS ---
+
+    async function submitAttendance() {
+      const type = document.getElementById('absenType').value;
+      const method = document.getElementById('absenMethod').value;
+      let nama = document.getElementById('absenName').value;
+      let kelas = document.getElementById('absenClass').value;
+
+      // Jika mode Manual tapi user login sebagai member, auto fill namanya
+      if(!currentUser.isAdmin && method === 'manual' && (!nama || !kelas)) {
+        nama = currentUser.nama;
+        kelas = currentUser.kelas;
+        document.getElementById('absenName').value = nama;
+        document.getElementById('absenClass').value = kelas;
+      }
+
+      if(!nama || !kelas) {
+        showToast("Nama dan Kelas wajib diisi!", "error");
+        return;
+      }
+
+      // Kirim ke Firebase
+      try {
+        await window.firebaseAddDoc(window.firebaseCollection(window.firebaseDB, "attendance"), {
+          nama, kelas, type, method, timestamp: new Date()
+        });
+        
+        showToast("Absensi Terkirim ke Cloud!");
+        // Reset Form
+        document.getElementById('absenName').value = "";
+        document.getElementById('absenClass').value = "";
+      } catch(e) {
+        console.error(e);
+        alert("Gagal mengirim: " + e.message);
+      }
+    }
+
+    async function deleteMember(email) {
+      if(!confirm("Hapus member ini?")) return;
+      await window.firebaseDeleteDoc(window.firebaseDoc(window.firebaseDB, "members", email));
+      showToast("Member dihapus");
+    }
+
+    // --- UTILS & UI ---
+
+    let isRegisterMode = false;
+    function toggleAuthMode() {
+      isRegisterMode = !isRegisterMode;
+      const loginForm = document.getElementById('loginForm');
+      const switchBtn = document.getElementById('switchAuthBtn');
+
+      if(isRegisterMode) {
+        loginForm.innerHTML = `
+          <input id="regName" type="text" placeholder="Nama Lengkap" class="w-full p-3 rounded-xl input-field mb-3">
+          <input id="regClass" type="text" placeholder="Kelas" class="w-full p-3 rounded-xl input-field mb-3">
+          <select id="regRole" class="w-full p-3 rounded-xl input-field mb-3">
+             <option>Sekbid 1</option><option>Sekbid 2</option><option>Sekbid 3</option><option>Sekbid 4</option><option>Staff Ahli</option>
+          </select>
+          <input id="regEmail" type="email" placeholder="Email (ID Login)" class="w-full p-3 rounded-xl input-field mb-3">
+          <input id="regPass" type="password" placeholder="Password" class="w-full p-3 rounded-xl input-field mb-3">
+          <button onclick="handleRegister()" class="btn-primary w-full py-3 rounded-xl font-bold text-white">Daftar Akun</button>
+        `;
+        switchBtn.innerHTML = 'Sudah punya akun? <span class="text-emerald-400 font-semibold">Login disini</span>';
+      } else {
+        loginForm.innerHTML = `
+          <input id="loginEmail" type="email" placeholder="Email" class="w-full p-3 rounded-xl input-field mb-3">
+          <input id="loginPassword" type="password" placeholder="Password" class="w-full p-3 rounded-xl input-field mb-3">
+          <button onclick="handleLogin()" class="btn-primary w-full py-3 rounded-xl font-bold text-white">Masuk Sistem</button>
+        `;
+        switchBtn.innerHTML = 'Belum punya akun? <span class="text-emerald-400 font-semibold">Daftar Anggota Baru</span>';
+    }
+      }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').innerText = msg;
+      t.classList.remove('translate-x-full');
+      setTimeout(() => t.classList.add('translate-x-full'), 3000);
+    }
+
+    // Scanner Logic (Sama seperti sebelumnya)
+    document.getElementById('absenMethod').addEventListener('change', function(e) {
+      if(e.target.value === 'scan') {
+        document.getElementById('manualInput').classList.add('hidden');
+        document.getElementById('scannerArea').classList.remove('hidden');
+        html5QrcodeScanner = new Html5Qrcode("reader");
+        html5QrcodeScanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+           html5QrcodeScanner.stop();
+           // Asumsi QR berisi Nama
+           document.getElementById('absenName').value = text.split('|')[0]; 
+           document.getElementById('absenClass').value = text.split('|')[1] || "";
+           showToast("QR Terdeteksi!");
+        });
+      } else {
+        document.getElementById('manualInput').classList.remove('hidden');
+        document.getElementById('scannerArea').classList.add('hidden');
+        if(html5QrcodeScanner) html5QrcodeScanner.stop();
+      }
+    });
+
+  </script>
+</body>
+</html>
